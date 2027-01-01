@@ -1,0 +1,79 @@
+# CI for verdict-bind — the gates the crate promises, enforced by the repo.
+#
+# Before this file the repo had NO Actions at all:
+#   gh api repos/SuperInstance/verdict-bind/contents/.github/workflows -> 404 Not Found
+# so every push to verdict-bind ran ZERO checks.
+# verdict-bind binds a verdict to its evidence chain — the preregistered
+# claim, the eval-seal window, the write-witness tape head, the executor receipt
+# and the gate result — re-verifies every leg, and refuses post-hoc claims
+# (P2-VOID-POST-HOC). Every one of those refusals was protected by nothing but
+# memory: a change that quietly stopped refusing a post-hoc claim, or that
+# stopped re-verifying a leg, would have shipped green and been believed.
+#
+# House shape (inherited from erised-exocortex/.github/workflows/ci.yml; do not
+# invent a new one):
+#   qroom-build/.github/workflows/ci.yml -> lint / test / msrv, permissions: contents: read
+#   garden-rust/.github/workflows/rust.yml -> the runner's own rustup
+#
+# Rules this file obeys:
+#   * NO third-party actions. rust-lang/simple-setup-rust does not exist — it is
+#     a phantom — and the runners ship rustup, so the MSRV toolchain is
+#     installed with `rustup toolchain install 1.74.0`. The only actions
+#     referenced here are actions/checkout@v7 and actions/cache@v6; each is a
+#     first-party action whose major tag was verified to resolve and to have a
+#     published release (gh api repos/actions/<action>/git/ref/tags/<major> and
+#     gh api repos/actions/<action>/releases/latest): checkout v7 -> v7.0.1
+#     (2026-07-20), cache v6 -> v6.1.0 (2026-06-26). The v4 pins the older
+#     sibling repos still carry are deprecated (Node 20); the runners now force
+#     them onto Node 24.
+#   * MSRV 1.74.0 is the crate's own declared rust-version (read from Cargo.toml,
+#     not invented).
+#   * -D warnings is never weakened. If the runner's clippy is stricter than a
+#     local toolchain, the CODE gets fixed, not the gate.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: cargo fmt --check
+        run: cargo fmt --all --check
+      - name: cargo clippy -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+  test:
+    name: tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: cargo test
+        run: cargo test --locked
+
+  msrv:
+    name: MSRV 1.74.0
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: cache cargo downloads (a no-op today — this crate has zero
+            external dependencies, so --locked never touches a registry)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: msrv-1.74.0-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: install the declared MSRV toolchain (runner rustup; no third-party actions)
+        run: rustup toolchain install 1.74.0 --profile minimal
+      - name: cargo +1.74.0 test
+        run: cargo +1.74.0 test --locked

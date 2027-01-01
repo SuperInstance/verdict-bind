@@ -1,0 +1,19 @@
+[package]
+name = "verdict-bind"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+license = "MIT OR Apache-2.0"
+description = "Zero-dep verdict binder: binds a verdict to its evidence chain (preregistered claim, eval-seal window, write-witness tape head, executor receipt, gate result), re-verifies every leg, and refuses post-hoc claims (P2-VOID-POST-HOC)"
+repository = "https://github.com/SuperInstance/verdict-bind"
+documentation = "https://docs.rs/verdict-bind"
+readme = "README.md"
+keywords = ["eval", "integrity", "verdict", "attestation", "reproducibility"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "verdict-bind"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2
